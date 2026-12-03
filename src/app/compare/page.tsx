@@ -8,6 +8,7 @@
  * SECURITY.md presence — never a score, grade, or "safe/verified" verdict.
  */
 
+import type { Metadata } from "next";
 import Link from "next/link";
 import { resolveCanonicalId } from "@/lib/queries";
 import {
@@ -21,6 +22,14 @@ import { ServerSearch } from "@/components/ServerSearch";
 import { KIND_FILL } from "@/lib/kindStyle";
 
 export const dynamic = "force-dynamic";
+
+// Every ?ids= combination is a distinct, uncached, database-backed render, and each
+// comparison links to further combinations — an endless crawl space. Keep compliant
+// crawlers out of it (robots.txt already disallows /compare; this covers anyone who
+// lands here by a link from elsewhere). Real people sharing a URL are unaffected.
+export const metadata: Metadata = {
+  robots: { index: false, follow: false },
+};
 
 const MAX = 4;
 
@@ -37,7 +46,14 @@ export default async function ComparePage({
   searchParams: Promise<{ ids?: string }>;
 }) {
   const sp = await searchParams;
-  const raw = (sp.ids ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  // Bound the work a single request can cause: each entry costs a database lookup,
+  // and only MAX survive anyway. A crafted ?ids= with hundreds of entries would
+  // otherwise fan out into hundreds of queries.
+  const raw = (sp.ids ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, MAX * 2);
 
   // Canonicalize everything (aliases → canonical), dedupe, cap at MAX.
   const resolved: string[] = [];
@@ -98,6 +114,8 @@ export default async function ComparePage({
                       </Link>
                       <Link
                         href={withoutHref(s.id)}
+                        rel="nofollow"
+                        prefetch={false}
                         className="shrink-0 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
                         aria-label={`Remove ${s.displayName}`}
                       >
@@ -134,6 +152,8 @@ export default async function ComparePage({
               <li key={r.id} className="inline-flex items-center gap-1.5">
                 <Link
                   href={`/compare?ids=${encodeURIComponent(idsParam([...ids, r.id]))}`}
+                  rel="nofollow"
+                  prefetch={false}
                   className="inline-flex items-center gap-2 rounded-full border border-zinc-200 px-3 py-1 text-sm hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900/40"
                   title="Add to comparison"
                 >

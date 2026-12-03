@@ -139,6 +139,8 @@ export default async function ServerPage({
           )}
           <Link
             href={`/compare?ids=${encodeURIComponent(server.id)}`}
+            rel="nofollow"
+            prefetch={false}
             className="text-blue-600 hover:underline"
           >
             compare
